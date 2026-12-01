@@ -28,7 +28,7 @@
     <mockito-core.version>5.25.0</mockito-core.version>
     <byte-buddy.version>1.18.17-jdk5</byte-buddy.version>
     <h2.version>2.5.252</h2.version>
-    <flatten.version>1.10.0</flatten.version>
+    <flatten.version>1.10.1</flatten.version>
   </properties>
 
   <dependencies>
