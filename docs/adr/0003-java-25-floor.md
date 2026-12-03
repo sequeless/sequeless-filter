@@ -18,6 +18,5 @@ We will build `filter-core` and `filter-sql-adapter` at release 25, so a consume
 ## Consequences
 
 - A consumer on JDK 21 or earlier cannot use these modules.
-- The field-expression port design of spec 6 section 3.3 is recorded in [ADR 0002](0002-field-expression-port.md) (accepted); this ADR does not repeat it.
 - The version is pre-1.0 and nothing is in production, so the floor is accepted as is.
 - Follow-up, not in this change: `README.md` line 21 ("Requires JDK 21."), `CONTRIBUTING.md` lines 5-6 and `.devcontainer/devcontainer.json` (`java:21-bookworm` image, Java feature 21) still say JDK 21. They need updating to 25 in a separate change.
