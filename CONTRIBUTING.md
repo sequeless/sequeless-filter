@@ -17,8 +17,7 @@ through release-please in CI, not via husky or any pre-commit/pre-push tooling.
 1. **Branch** off `main`.
 2. **Make the change** with tests — the test is the specification. Format with `make fmt`.
 3. **Verify** with `make verify` (`./mvnw -B verify`).
-4. **Commit** using **Conventional Commits** — nothing enforces this locally; CI's PR-title
-   job lints the PR title with commitlint.
+4. **Commit** with messages that follow **Conventional Commits** (see the section below).
 5. **Open a PR** following the template; CI runs all gates.
 
 ## Conventional Commits
@@ -37,14 +36,12 @@ non-obvious decision; ADRs are immutable — supersede with a new one rather tha
 ## Quality gates
 
 Spotless (format), Enforcer (dependency hygiene, including the "no Spring" ban), and ArchUnit
-(boundaries) all run in `make verify`. CodeQL (static analysis) run in CI.
+(boundaries) all run in `make verify`. CodeQL (static analysis) runs in CI.
 
 ## Coverage (JaCoCo) convention
 
-JaCoCo instrumentation runs on `verify`, but the line-coverage `check` (`jacoco-check`
-execution) is **off by default** (`jacoco.check.skip=true` in `pom.xml`) — this repo has
-**not yet opted in**. A project opts in once it carries settled production logic by flipping
-the properties in `pom.xml`:
+A project opts in once it carries settled production logic by flipping the properties in
+`pom.xml`:
 
 ```xml
 <properties>
