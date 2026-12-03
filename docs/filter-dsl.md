@@ -6,7 +6,7 @@ and completion utilities for building an interactive query UI. It has no runtime
 on any storage or query engine — a consumer resolves the parsed AST against whatever backend
 it owns.
 
-This page covers the DSL's syntax, its operator set, how to define fields and
+This page covers the syntax of the DSL, its operator set, how to define fields and
 operators, its round-trip serialization guarantee, and its completion behavior.
 
 ## Syntax

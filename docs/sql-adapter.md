@@ -39,9 +39,10 @@ automatically — `FilterParser.parse` does not validate. `translate(...)` calls
 unvalidated, hand-built, or deserialized `FilterNode`.
 
 **`any` is expanded internally, per-node, using the default expansion strategy.** As the walker
-visits an `AnyFilter` node, it calls `AnyFilterExpander`'s default strategy right there — not once
-over the whole tree up front — and continues walking the resulting operands. The translator silently drops an operand whose path
-the `resolver` does not resolve, rather than failing the whole filter. It raises
+visits an `AnyFilter` node, it calls the default strategy of `AnyFilterExpander` at that point.
+It does not expand the whole tree first. It then walks the resulting operands. The translator
+silently drops an operand whose path the `resolver` does not resolve. It does not fail the whole
+filter for that operand. It raises
 `SqlRenderException` only if *no* expanded operand survives. This leniency is scoped to
 `any`-expansion results only — an explicitly-named path anywhere else in the tree still hard-fails on
 an unmapped column. There's no way to supply a *custom* `AnyExpansionStrategy` through
