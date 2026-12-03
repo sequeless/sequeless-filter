@@ -35,20 +35,5 @@ non-obvious decision; ADRs are immutable — supersede with a new one rather tha
 
 ## Quality gates
 
-Spotless (format), Enforcer (dependency hygiene, including the "no Spring" ban), and ArchUnit
-(boundaries) all run in `make verify`. CodeQL (static analysis) runs in CI.
-
-## Coverage (JaCoCo) convention
-
-A project opts in once it carries settled production logic by flipping the properties in
-`pom.xml`:
-
-```xml
-<properties>
-  <jacoco.check.skip>false</jacoco.check.skip>
-  <jacoco.line.min>0.32</jacoco.line.min> <!-- measured line coverage minus ~5pp -->
-</properties>
-```
-
-Set `jacoco.line.min` from the module's actually-measured coverage (see the report under
-`filter-core/target/site/jacoco/`), and ratchet it up over time rather than guessing a threshold now.
+Enforcer (dependency hygiene, including the "no Spring" ban in filter-core and filter-sql-adapter)
+and ArchUnit (boundaries) run in `make verify`. CodeQL (static analysis) runs in CI.
