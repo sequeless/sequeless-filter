@@ -18,20 +18,16 @@ See [docs/filter-dsl.md](filter-dsl.md) for the DSL itself (grammar, operators, 
 `FilterQueryTranslator` (`org.sequeless.filter.sql.api`) is the single vendor-agnostic entry point;
 `DefaultFilterQueryTranslator` is its (and currently only) implementation.
 
-```
-DSL text
-  │ FilterParser.parse
-  ▼
-FilterNode ──► FilterQueryTranslator.translate(node, columns, fields, ops, builder)
-                 1. validate       FilterValidator.validate(node, ops, fields) — internal, not opt-in
-                 2. walk the tree, expanding `any` per-node via AnyFilterExpander's default strategy
-                 3. resolve        each path via ColumnMapping
-                 4. convert        each JsonNode value to a plain Java value
-                 5. delegate       rendering to QueryBuilder
-                 ▼
-               SqlFragment(sql, parameters)
-                 ▼
-               PreparedStatement + positional setObject(...)
+```mermaid
+flowchart TD
+    dsl["DSL text"] -->|"FilterParser.parse"| ast["FilterNode"]
+    ast -->|"FilterQueryTranslator.translate(node, resolver, fields, ops, builder)"| validate["1. Validate with FilterValidator"]
+    validate --> walk["2. Walk the tree, expanding any per node"]
+    walk --> resolve["3. Resolve each path via FieldResolver"]
+    resolve --> convert["4. Convert each JsonNode to a Java value"]
+    convert --> render["5. Render with QueryBuilder"]
+    render --> frag["SqlFragment(sql, parameters)"]
+    frag --> stmt["Caller runs a PreparedStatement with setObject"]
 ```
 
 Four behaviors worth calling out explicitly:
@@ -44,15 +40,15 @@ unvalidated, hand-built, or deserialized `FilterNode`.
 
 **`any` is expanded internally, per-node, using the default expansion strategy.** As the walker
 visits an `AnyFilter` node, it calls `AnyFilterExpander`'s default strategy right there — not once
-over the whole tree up front — and continues walking the resulting operands. An operand whose path
-has no `ColumnMapping` entry is silently dropped rather than failing the whole filter;
-`SqlRenderException` is raised only if *no* expanded operand survives. This leniency is scoped to
+over the whole tree up front — and continues walking the resulting operands. The translator silently drops an operand whose path
+the `resolver` does not resolve, rather than failing the whole filter. It raises
+`SqlRenderException` only if *no* expanded operand survives. This leniency is scoped to
 `any`-expansion results only — an explicitly-named path anywhere else in the tree still hard-fails on
 an unmapped column. There's no way to supply a *custom* `AnyExpansionStrategy` through
 `translate(...)` — see [Known limitations](#known-limitations).
 
-**`ColumnMapping` resolves each path to a bare column name**, and (per its `identity()` factory)
-rejects dotted paths — see [Known limitations](#known-limitations).
+**The `FieldResolver` maps each path to a `Field`.** The built-in `ColumnMapping` returns a bare
+column name, and its `identity()` factory rejects dotted paths. See [Known limitations](#known-limitations).
 
 **`QueryBuilder` owns all SQL construction** — identifier quoting, operator-to-SQL translation, value
 binding, `AND`/`OR` combination. The translator never renders SQL text itself; it only walks,
@@ -74,8 +70,8 @@ FieldRegistry fields = FieldRegistry.of(FieldRegistrySpec.builder()
         .build());
 OperatorRegistry ops = OperatorRegistry.defaults();
 
-// 2. A caller-supplied path-to-column mapping (D20/B10: flat, single-table only).
-ColumnMapping columns = ColumnMapping.of(Map.of(
+// 2. A caller-supplied path-to-column mapping.
+FieldResolver resolver = ColumnMapping.of(Map.of(
         "status", "status",
         "age", "age"));
 
@@ -85,7 +81,7 @@ QueryBuilder builder = new AnsiQueryBuilder();
 // 4. Parse and translate.
 FilterNode node = FilterParser.parse("status is 'open' and age is greater than 30", ops, fields);
 FilterQueryTranslator translator = new DefaultFilterQueryTranslator();
-SqlFragment fragment = translator.translate(node, columns, fields, ops, builder);
+SqlFragment fragment = translator.translate(node, resolver, fields, ops, builder);
 
 // 5. Run it as a real PreparedStatement.
 String sql = "SELECT * FROM products WHERE " + fragment.sql();
@@ -149,7 +145,7 @@ kind of decision.
 | --- | --- | --- |
 | Covers | `contains`, `starts with`, `is like`, `is not like` | Every column name the translator emits |
 | Shipped default (`AnsiQueryBuilder`) | **Case-insensitive, with escaping.** `UPPER(field) LIKE UPPER(?) ESCAPE '\'`. `contains` → `%value%` and `starts with` → `value%`, with `%`, `_` and `\` in the value escaped so they match literally. `is like`/`is not like` use the value as-is (caller supplies wildcards). `is not like` includes NULL fields. | `quoteIdentifier` emits `"…"` with any embedded `"` doubled |
-| Vendor-overridable? | Yes, through the LIKE hook. `PostgresQueryBuilder` uses `ILIKE ? ESCAPE '\'` with the same escaping (spec 6, section 3.3). | Yes, but must preserve an equivalent injection-safe guarantee |
+| Vendor-overridable? | Yes, through the LIKE hook. `PostgresQueryBuilder` uses `ILIKE ? ESCAPE '\'` with the same escaping. | Yes, but must preserve an equivalent injection-safe guarantee |
 | Why it's fixed | The filter's operator semantics are pinned by `filter-sql-testkit`, which every dialect runs, so a dialect cannot silently match differently. | N/A — this one is fixed on the shipped default |
 
 Identifier quoting on the shipped default is mandated because it's the one thing standing between a
@@ -165,25 +161,27 @@ escaping is.
 There are two ways to supply your own SQL rendering:
 
 1. **Implement `org.sequeless.filter.sql.spi.QueryBuilder` from scratch.** Four methods:
-   `binary(String column, OperatorDefinition operator, Object value)`,
-   `unary(String column, OperatorDefinition operator)`, `and(List<SqlFragment> operands)`,
+   `binary(Field field, OperatorDefinition operator, Object value)`,
+   `unary(Field field, OperatorDefinition operator)`, `and(List<SqlFragment> operands)`,
    `or(List<SqlFragment> operands)`. You own every rendering decision — quoting, operator syntax,
    value binding, combination.
 2. **Extend `org.sequeless.filter.sql.spi.AnsiQueryBuilder`** and override only the `protected` hooks
-   that differ for your dialect. `AnsiQueryBuilder` is a public, non-`final` Template Method: its
-   `binary()`/`unary()` are `final` dispatchers that delegate to exactly these 8 `protected` hooks
-   (the complete, fixed set — not a starting point meant to accrete further overloads):
+   that differ for your dialect. `AnsiQueryBuilder` is a public, non-`final` Template Method. Its
+   `binary()` and `unary()` methods are `final` dispatchers. They delegate to exactly these 8 overridable hooks,
+   which form the complete, fixed set:
 
    | Hook | Covers |
    | --- | --- |
    | `quoteIdentifier(String column)` | Identifier quoting (mandated escaping contract, see above) |
-   | `renderIs(String column, boolean negated, Object value)` | `is` / `is not`, including `IS NULL`/`IS NOT NULL` |
-   | `renderComparison(String column, OperatorDefinition operator, Object value)` | The 4 numeric comparisons |
-   | `renderLike(String column, OperatorDefinition operator, Object value)` | `contains` / `starts with` / `is like` / `is not like` |
-   | `renderIn(String column, List<Object> values)` | `is in` |
-   | `renderExists(String column, boolean negated)` | The unary `exists` / `does not exist` pair |
-   | `renderUnknown(String column, OperatorDefinition operator, Object value)` | Fallback for any binary operator outside the 13 built-ins |
-   | `unaryUnknown(String column, OperatorDefinition operator)` | Fallback twin of `renderUnknown` for unary operators |
+   | `renderIs(SqlExpression operand, boolean negated, Object value)` | `is` / `is not`, including `IS NULL`/`IS NOT NULL` |
+   | `renderComparison(SqlExpression operand, OperatorDefinition operator, Object value)` | The 4 numeric comparisons |
+   | `renderLike(SqlExpression operand, OperatorDefinition operator, Object value)` | `contains` / `starts with` / `is like` / `is not like` |
+   | `renderIn(SqlExpression operand, List<Object> values)` | `is in` |
+   | `renderExists(SqlExpression operand, boolean negated)` | The unary `exists` / `does not exist` pair |
+   | `renderUnknown(SqlExpression operand, OperatorDefinition operator, Object value)` | Fallback for any binary operator outside the 13 built-ins |
+   | `unaryUnknown(SqlExpression operand, OperatorDefinition operator)` | Fallback twin of `renderUnknown` for unary operators |
+
+   It also has 3 `protected static` helpers: `likePattern`, `escapeLike` and `rejectNullValue`. A subclass can call them from its own hook overrides.
 
    A vendor that only needs to change one concern — say, `LIKE` escaping, or supporting a custom
    operator registered via `OperatorRegistry.of(List<OperatorContributor>)` — overrides just that
@@ -200,7 +198,7 @@ stays free of any compile-time reference to a specific concrete adapter.
 
 | Limitation | Why / workaround |
 | --- | --- |
-| **Flat, single-table column mappings only.** No join, correlated subquery, or JSON path expression. | `ColumnMapping` returns a bare column name and `SqlFragment` is a single `WHERE`-clause fragment plus binds. Matters because the DSL's headline example, `lineItems.qty > 5`, typically means a join on a relational schema, not a column. If you have a real column backing a dotted path (e.g. a joined view), map it explicitly with `ColumnMapping.of(Map)`. |
+| **No join generation.** The translator adds no `FROM` or join clause. | `SqlFragment` is one `WHERE` fragment with binds. A dotted path such as `lineItems.qty` usually needs a join. Map it to a column on a joined view with `ColumnMapping.of(Map)`. For a computed value, such as a JSON path, return a trusted `Field.Expression` from a custom `FieldResolver`. |
 | **`ColumnMapping.identity()` rejects dotted paths** — returns `Optional.empty()`, which becomes `SqlRenderException`. | Fails fast at translation time instead of producing a valid-looking but nonexistent quoted identifier (`"lineItems.qty"`) that would only fail later as a vendor-specific "column does not exist" error. Scoped to `identity()` only — `ColumnMapping.of(Map)` can map a dotted path deliberately. `identity()` is also trusted-input-only (no other validation); use an explicit `of(Map)` allowlist for untrusted/deserialized paths. |
 | **A custom `AnyExpansionStrategy` is unreachable through this adapter.** | `translate(...)` always uses `AnyFilterExpander`'s default strategy internally, with no parameter to override it. Pre-expand the filter yourself with your own strategy before calling `translate(...)` if you need different semantics. |
 | **The operator semantics are pinned by a shared contract.** `is not` and `is not like` include NULL fields, a null value is rejected for comparisons and the LIKE family, and the LIKE family is case-insensitive with escaping. | See [`LIKE` escaping vs. identifier quoting](#like-escaping-vs-identifier-quoting), and `filter-sql-testkit`. |

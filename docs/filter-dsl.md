@@ -11,7 +11,7 @@ operators, its round-trip serialization guarantee, and its completion behavior.
 
 ## Syntax
 
-```
+```text
 lineItems.qty > 5 and status is 'shipped'
 any contains 'urgent'
 createdAt meets between('2024-01-01', '2024-02-01')
@@ -57,9 +57,7 @@ all types):
 | `exists` | — | all | unary |
 | `does not exist` | `not exists` | all | unary |
 
-A `FieldContributor`/`OperatorContributor` embedder can add both custom fields and custom operators
-(including `Syntax.FUNCTION` ones with typed `ParameterDefinition`s, e.g. an ENUM parameter whose allowed
-values render as bare words rather than quoted strings). The parser and serializer need no changes for a
+`FieldRegistry.of(spec)` creates the field registry from a `FieldRegistrySpec`. `FieldContributor` is an extension point with no built-in consumer. An `OperatorContributor` adds custom operators, including `Syntax.FUNCTION` ones with typed `ParameterDefinition`s. An ENUM argument renders as a bare word, not a quoted string. The parser and serializer need no changes for a
 new operator — only a registry entry.
 
 ## Round-trip serialization
@@ -93,6 +91,8 @@ function-argument index the cursor sits in.
 
 A field's `CompletionProvider` is optional and embedder-supplied (e.g. backing a `status` field's value
 completion with the live set of distinct values) — fields without one simply offer no value candidates.
+
+`FilterSchemaProvider` gives form UIs the available fields, the operators for a field, and value suggestions.
 
 ## See also
 
