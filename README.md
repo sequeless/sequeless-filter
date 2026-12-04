@@ -12,7 +12,7 @@ To parse filters, add `filter-core`. Use the version listed in the [Status](#sta
 <dependency>
   <groupId>org.sequeless</groupId>
   <artifactId>filter-core</artifactId>
-  <version><version></version>
+  <version>VERSION</version>
 </dependency>
 ```
 
