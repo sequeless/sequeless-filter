@@ -7,7 +7,7 @@
 
 `filter-core` and `filter-sql-adapter` are consumer-facing libraries. Their poms set `maven.compiler.release` to 25 (`filter-core/pom.xml` line 22, `filter-sql-adapter/pom.xml` line 22). `filter-sql-testkit` and `filter-sql-postgres-adapter` also set it to 25 (line 22 of each pom); they depend on the two core modules, so they carry the same floor.
 
-`sequeless-prototype` consumes `filter-core` through `sequeless-bom`: `sequeless-core/pom.xml` declares `filter-core` without a version, and the root `pom.xml` imports `sequeless-bom` to manage it.
+`sequeless-prototype` sets `maven.compiler.release` to 25 in its root `pom.xml` (line 28). The same root `pom.xml` imports `sequeless-bom` to manage the Sequeless versions, including `filter-core`.
 
 The alternative, publishing `filter-core` built at release 21, was withdrawn by the owner. On 2026-11-08 the owner chose to move `sequeless-ontology` to release 25, because `filter-core` 0.1.3 is already Java 25 (answer on sequeless-prototype [#39](https://github.com/sequeless/sequeless-prototype/issues/39#issuecomment-6726146761), Q11 in spec 11). The same floor therefore applies to `sequeless-ontology`.
 
