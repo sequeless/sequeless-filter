@@ -31,67 +31,7 @@ The root `pom.xml` is an aggregator and ships no code.
 
 ## Design
 
-### Public contracts
-
-The table lists the four contracts that callers and vendor adapters use.
-
-| Contract | Module | Location | Responsibility |
-| --- | --- | --- | --- |
-| `FilterParser` | `filter-core` | `filter-core/src/main/java/org/sequeless/filter/api/FilterParser.java:35` (`parse`) and `:58` (`parsePartial`) | `parse` returns a `FilterNode` tree and throws `FilterParseException` on invalid input. `parsePartial` never throws. |
-| `FilterNode` | `filter-core` | `filter-core/src/main/java/org/sequeless/filter/api/FilterNode.java:18` | The sealed root of the filter tree. The subtypes are `FieldFilter`, `AnyFilter`, `AndFilter`, and `OrFilter`. |
-| `FilterQueryTranslator` | `filter-sql-adapter` | `filter-sql-adapter/src/main/java/org/sequeless/filter/sql/api/FilterQueryTranslator.java:62` | Validates a `FilterNode` and translates it to one `SqlFragment`. The only shipped implementation is `DefaultFilterQueryTranslator`. |
-| `QueryBuilder` | `filter-sql-adapter` | `filter-sql-adapter/src/main/java/org/sequeless/filter/sql/spi/QueryBuilder.java:32` | The vendor port that renders conditions, AND groups, and OR groups. `PostgresQueryBuilder` in `filter-sql-postgres-adapter` changes the LIKE operators to `ILIKE` and keeps the ANSI rules for all other operators. |
-
-### Module dependencies
-
-```mermaid
-flowchart LR
-    core[filter-core]
-    adapter[filter-sql-adapter]
-    pg[filter-sql-postgres-adapter]
-    testkit[filter-sql-testkit]
-    adapter --> core
-    testkit --> adapter
-    testkit --> core
-    pg --> adapter
-    pg --> core
-    pg -. test scope .-> testkit
-```
-
-### Translation sequence
-
-```mermaid
-sequenceDiagram
-    participant Caller
-    participant FilterParser
-    participant Translator as DefaultFilterQueryTranslator
-    participant FilterValidator
-    participant FieldResolver
-    participant AnyFilterExpander
-    participant QueryBuilder
-    Caller->>FilterParser: parse(input, ops, fields)
-    FilterParser-->>Caller: FilterNode
-    Caller->>Translator: translate(node, resolver, fields, ops, builder)
-    Translator->>FilterValidator: validate(node, ops, fields)
-    FilterValidator-->>Translator: violations
-    alt violations not empty
-        Translator-->>Caller: throw SqlRenderException
-    else no violations
-        loop walk each node (recursive)
-            alt FieldFilter
-                Translator->>FieldResolver: resolve(path)
-                Translator->>QueryBuilder: unary or binary
-            else AnyFilter
-                Translator->>AnyFilterExpander: expand(node)
-                Translator->>FieldResolver: resolve(path) per operand
-                Translator->>QueryBuilder: or(operands)
-            else AndFilter or OrFilter
-                Translator->>QueryBuilder: and or or
-            end
-        end
-        Translator-->>Caller: SqlFragment
-    end
-```
+The public contracts, the module dependencies, and the translation sequence are on the [architecture page](docs/architecture.md).
 
 ## Status
 
@@ -121,6 +61,28 @@ Prerequisites:
 - Docker, for the Testcontainers integration tests in `filter-sql-postgres-adapter`.
 - The Maven wrapper (`./mvnw`) is included, so no local Maven install is needed.
 
+Maven reads the parent and the Sequeless modules from GitHub Packages. A local build needs a token with `read:packages`. Export it before any `./mvnw` or `mvn` run:
+
+```bash
+export GITHUB_PACKAGES_TOKEN=YOUR_READ_PACKAGES_TOKEN
+```
+
+Add a `github` server to `~/.m2/settings.xml` once. Its password reads the variable:
+
+```xml
+<settings>
+  <servers>
+    <server>
+      <id>github</id>
+      <username>YOUR_GITHUB_LOGIN</username>
+      <password>${env.GITHUB_PACKAGES_TOKEN}</password>
+    </server>
+  </servers>
+</settings>
+```
+
+CI reads the `PACKAGES_READ_TOKEN` organization secret.
+
 Run these commands from the repository root:
 
 ```bash
@@ -134,6 +96,7 @@ make test     # fast unit tests only, skips integration tests
 
 - [docs/filter-dsl.md](docs/filter-dsl.md): Grammar, operators, serialization, and completion for the filter DSL.
 - [docs/sql-adapter.md](docs/sql-adapter.md): Translation of a `FilterNode` into parameterized SQL, and how to write a vendor `QueryBuilder`.
+- [docs/architecture.md](docs/architecture.md): Public contracts, module dependencies, and the translation sequence.
 - [docs/adr/](docs/adr/): Architecture decision records.
 - [ADR 0002](docs/adr/0002-field-expression-port.md): Field expressions render through a sealed port.
 - [ADR 0003](docs/adr/0003-java-25-floor.md): The Java 25 floor for `filter-core` and `filter-sql-adapter`.
