@@ -1,0 +1,24 @@
+name: PR title
+
+# Local to each repo until two repos carry it unchanged, then it moves to sequeless-build.
+on:
+  pull_request:
+    types: [opened, edited, synchronize]
+
+permissions:
+  contents: read
+
+jobs:
+  commitlint:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7
+        with:
+          node-version: "22.23.5"
+      - name: Lint the PR title as a Conventional Commit
+        env:
+          PR_TITLE: ${{ github.event.pull_request.title }}
+        run: |
+          npm install --no-save @commitlint/cli@^19 @commitlint/config-conventional@^19
+          echo "$PR_TITLE" | npx --no-install commitlint --config commitlint.config.mjs

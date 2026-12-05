@@ -9,9 +9,8 @@ needed. A devcontainer (`.devcontainer/`) provides a ready JDK 25 toolchain.
 make verify    # confirm a green baseline
 ```
 
-There are no local git hooks. Commits and PR titles are expected to follow Conventional Commits,
-but no CI check enforces that yet. Releases run through release-please in CI, not via husky or
-any pre-commit/pre-push tooling.
+There are no local git hooks. Conventional Commits are checked in CI, not on commit. Releases run
+through release-please in CI, not via husky or any pre-commit/pre-push tooling.
 
 ## Workflow
 
@@ -19,7 +18,7 @@ any pre-commit/pre-push tooling.
 2. **Make the change** with tests — the test is the specification. Format with `make fmt`.
 3. **Verify** with `make verify` (`./mvnw -B verify`).
 4. **Commit** with messages that follow **Conventional Commits** (see the section below).
-5. **Open a PR** following the template; CI runs all gates.
+5. **Open a PR** following the template. The `pr-title.yml` check lints the PR title with commitlint. CI runs all gates.
 
 ## Conventional Commits
 
