@@ -9,8 +9,9 @@ needed. A devcontainer (`.devcontainer/`) provides a ready JDK 25 toolchain.
 make verify    # confirm a green baseline
 ```
 
-There are no local git hooks — Conventional Commits are checked in CI only, and releases run
-through release-please in CI, not via husky or any pre-commit/pre-push tooling.
+There are no local git hooks. Commits and PR titles are expected to follow Conventional Commits,
+but no CI check enforces that yet. Releases run through release-please in CI, not via husky or
+any pre-commit/pre-push tooling.
 
 ## Workflow
 

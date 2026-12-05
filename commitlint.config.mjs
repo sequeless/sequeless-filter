@@ -1,4 +1,4 @@
-// Conventional Commits enforcement. Used by the pr-title CI job.
+// Conventional Commits rules. No CI job runs this config yet.
 export default {
   extends: ['@commitlint/config-conventional'],
   rules: {
