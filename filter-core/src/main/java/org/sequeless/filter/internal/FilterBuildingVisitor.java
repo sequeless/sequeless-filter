@@ -146,7 +146,6 @@ public class FilterBuildingVisitor extends FilterBaseVisitor<FilterNode> {
             String path = resolvePath(ftc.path());
             return new FieldFilter(path, canonicalOp, value);
         }
-        // AnyTargetContext
         return new AnyFilter(canonicalOp, value);
     }
 
